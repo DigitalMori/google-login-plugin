@@ -1,0 +1,50 @@
+{# Google Login: password confirmation of a pending Google link, used when a CAPTCHA protects the login. #}
+{% extends "base.jinja2" %}
+{% import "components/ui/index.jinja2" as ui %}
+
+{% block title %}{{ _('Link your Google account') }}{% endblock %}
+
+{% block topbar %}{% endblock %}
+
+{% block content %}
+<div class="bg-slate-950 min-h-screen flex items-center justify-center p-4 sm:p-6 text-slate-100 flex-1">
+    {% call ui.card(extra_class="w-full max-w-sm p-6 border border-white/10") %}
+        <h1 class="text-base font-semibold text-white mb-1">{{ _('Link your Google account') }}</h1>
+        <p class="text-xs text-slate-400 mb-4">{{ _('Enter the password of your account to link Google to it.') }}</p>
+        {{ ui.alert("googleLinkAlert", extra_class="mb-4") }}
+        <form id="googleLinkForm" class="space-y-4">
+            {{ ui.field(id='googleLinkPassword', label=_('Password'), icon='ti ti-lock', type='password', required=True, attrs='autocomplete="current-password"') }}
+            {{ captcha_widget('login') }}
+            {{ ui.button(label=_('Link and sign in'), icon='ti ti-brand-google', type='submit', id='googleLinkSubmit', variant='primary', extra_class='w-full py-2.5 text-xs') }}
+        </form>
+    {% endcall %}
+</div>
+<script nonce="{{ script_nonce() }}">
+    (function googleLoginLinkPage() {
+        const form = document.getElementById('googleLinkForm');
+        const submit = document.getElementById('googleLinkSubmit');
+        const next = {{ next_path | tojson }};
+        const messages = {
+            captcha: {{ _('Complete the verification before continuing.') | tojson }},
+            wrongPassword: {{ _('Wrong password.') | tojson }},
+        };
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            ZenUI.alert.hide('googleLinkAlert');
+            const captchaHeaders = await ZenCaptcha.headers('login');
+            if (captchaHeaders === null) { ZenUI.alert.error('googleLinkAlert', messages.captcha); return; }
+            submit.disabled = true;
+            const r = await ZenUI.api.request('/api/v1/plugins/google_login/link', {
+                method: 'POST', headers: captchaHeaders, skipAuthRedirect: true,
+                body: { password: document.getElementById('googleLinkPassword').value },
+            });
+            ZenCaptcha.reset('login');
+            submit.disabled = false;
+            if (!r.ok) { ZenUI.alert.error('googleLinkAlert', r.status === 401 ? messages.wrongPassword : r.message); return; }
+            if (r.data.status === 'two_factor') window.location.assign(r.data.next.split('#')[0] + '#google_login=two_factor');
+            else if (r.data.status === 'password_change') window.location.assign('/login');
+            else window.location.assign(r.data.next);
+        });
+    })();
+</script>
+{% endblock %}
