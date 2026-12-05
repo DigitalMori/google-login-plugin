@@ -87,6 +87,12 @@ The tests in `tests/` use ZenShop's fixtures: install the plugin as above, then 
 ENVIRONMENT=development python -m pytest -p tests.conftest <path to this repository>/tests
 ```
 
+## Release
+
+Every push to `main` runs [the release workflow](.github/workflows/release.yml): when the `version` in `plugin.py` has no tag yet, it runs the tests against the ZenShop core and creates the tag `vX.Y.Z` with its GitHub release. Then import the tag from the ZenShop Workshop dashboard. To release again, bump `version`.
+
+The repository needs the secret `ZENSHOP_CORE_TOKEN`: a fine-grained token with read-only access (Contents) to `DigitalMori/ZenShop`.
+
 ## License
 
 GNU Affero General Public License v3.0 (see [LICENSE](LICENSE)), the same as ZenShop.
