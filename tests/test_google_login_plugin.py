@@ -842,3 +842,15 @@ def test_link_asks_for_the_captcha_on_the_plugin_page(configured):
         assert solved.status_code == 200, solved.text
     finally:
         app.dependency_overrides.pop(get_captcha_service, None)
+
+
+def test_a_non_ascii_state_is_rejected_not_a_crash(configured):
+    codec = OAuthStateCodec()
+    issued = codec.issue("/account")
+    with pytest.raises(InvalidFlowTokenError):
+        codec.verify(issued.cookie, "é" * 8)          # hmac.compare_digest raises TypeError on non-ASCII text
+    http = TestClient(app)
+    http.get(f"{API}/start", follow_redirects=False)
+    response = http.get(f"{API}/callback", params={"code": "c", "state": "é"}, follow_redirects=False)
+    assert response.status_code in (302, 303, 307)
+    assert _fragment(response)["google_login"] == "error"

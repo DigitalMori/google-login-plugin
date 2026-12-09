@@ -11,12 +11,12 @@ All are sealed (encrypted + authenticated) with a distinct purpose, so one can n
 
 import base64
 import hashlib
-import hmac
 import secrets
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
+from app.core.security import safe_compare
 from app.core.security.crypto import seal_payload, unseal_payload
 
 STATE_PURPOSE = "google_login.state"
@@ -115,7 +115,7 @@ class OAuthStateCodec(_SealedCodec):
         """What ``cookie`` carried, when ``returned_state`` is the one bound to it."""
         data = self._decode(cookie)
         expected = str(data.get("state") or "")
-        if not expected or not returned_state or not hmac.compare_digest(expected, str(returned_state)):
+        if not expected or not returned_state or not safe_compare(str(returned_state), expected):
             raise InvalidFlowTokenError("state mismatch")
         return VerifiedState(
             safe_next_path(data.get("next")), str(data.get("verifier") or ""), str(data.get("nonce") or ""),
